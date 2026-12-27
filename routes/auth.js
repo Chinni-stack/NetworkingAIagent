@@ -20,28 +20,29 @@ const { requireAuth } = require('../lib/middleware');
 const router = express.Router();
 
 // Provider configuration: enabled status + scope for the redirect URL.
-// Passing scope here (in addition to the strategy config) guarantees
-// Google always receives a `scope` query parameter.
 const PROVIDERS = {
   google: {
     scope: ['profile', 'email'],
     enabled: () =>
       Boolean(
-        process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        process.env.AUTH_GOOGLE_CLIENT_ID &&
+          process.env.AUTH_GOOGLE_CLIENT_SECRET
       ),
   },
   github: {
     scope: ['user:email'],
     enabled: () =>
       Boolean(
-        process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
+        process.env.GITHUB_CLIENT_ID &&
+          process.env.GITHUB_CLIENT_SECRET
       ),
   },
   linkedin: {
     scope: ['openid', 'profile', 'email'],
     enabled: () =>
       Boolean(
-        process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET
+        process.env.LINKEDIN_CLIENT_ID &&
+          process.env.LINKEDIN_CLIENT_SECRET
       ),
   },
 };
@@ -109,14 +110,12 @@ router.post(
     }
 
     await logLogin(user.id, 'PHONE', req);
-    // Phone OTP IS the login flow — create the session here.
     await createSession(user, req, res);
     res.json({ ok: true, user: publicUser(user) });
   })
 );
 
 // ---------- Email signup ----------
-// Creates the account ONLY. Does NOT sign the user in.
 router.post(
   '/signup',
   asyncHandler(async (req, res) => {
@@ -323,7 +322,6 @@ router.get(
     );
 
     await logLogin(user.id, provider, req);
-    // OAuth IS a login flow — create the session and redirect to dashboard.
     await createSession(updated.rows[0], req, res);
     res.redirect('/');
   })
@@ -338,10 +336,6 @@ router.get('/:provider', (req, res, next) => {
     return res.redirect('/login?error=oauth_not_configured');
   }
 
-  // Pass scope explicitly here so Google always receives the
-  // required `scope` query parameter (fixes "Missing required
-  // parameter: scope" error). The strategy config in lib/passport.js
-  // also sets scope — passing it here is belt-and-suspenders.
   passport.authenticate(provider, {
     session: false,
     scope: cfg.scope,

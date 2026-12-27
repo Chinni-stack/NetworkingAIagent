@@ -38,9 +38,11 @@
     </svg>
   </button>
 
+  <!-- Toast container (logout confirmation slides in from right) -->
+  <div class="ni-toast-container" id="niToastContainer" aria-live="polite"></div>
+
   <main class="auth-shell">
     <section class="card">
-      <!-- Brand: mark + name side by side on one line -->
       <div class="logo">
         <span class="logo-mark">in</span>
         <span class="logo-text">Networking Intelligence</span>
@@ -96,7 +98,6 @@
         <div class="divider">or continue with</div>
 
         <div class="social-grid">
-          <!-- Google -->
           <a class="social-btn google" href="/api/auth/google">
             <svg viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
@@ -107,7 +108,6 @@
             <span>Continue with Google</span>
           </a>
 
-          <!-- GitHub -->
           <a class="social-btn github" href="/api/auth/github">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.69-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.41-5.26 5.7.41.35.78 1.05.78 2.11v3.13c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
@@ -115,7 +115,6 @@
             <span>Continue with GitHub</span>
           </a>
 
-          <!-- LinkedIn -->
           <a class="social-btn linkedin" href="/api/auth/linkedin">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
@@ -141,6 +140,50 @@
         try { localStorage.setItem('theme', next); } catch (e) {}
       });
     })();
+
+    /* ---------- Toast (slides in from the right) ---------- */
+    function showToast(message, opts) {
+      opts = opts || {};
+      var container = document.getElementById('niToastContainer');
+      if (!container) return;
+
+      var toast = document.createElement('div');
+      toast.className = 'ni-toast';
+      toast.setAttribute('role', 'status');
+      toast.innerHTML =
+        '<span class="ni-toast-icon">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+               'stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<polyline points="20 6 9 17 4 12"/>' +
+          '</svg>' +
+        '</span>' +
+        '<span class="ni-toast-text"></span>';
+      toast.querySelector('.ni-toast-text').textContent = message;
+
+      container.appendChild(toast);
+
+      // Trigger slide-in on the next frame
+      requestAnimationFrame(function () {
+        toast.classList.add('show');
+      });
+
+      var dismiss = function () {
+        toast.classList.remove('show');
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 500);
+      };
+
+      // Auto-dismiss
+      var lifetime = opts.duration || 4000;
+      var timer = setTimeout(dismiss, lifetime);
+
+      // Click to dismiss early
+      toast.addEventListener('click', function () {
+        clearTimeout(timer);
+        dismiss();
+      });
+    }
 
     /* ---------- Auth flow ---------- */
     (() => {
@@ -283,6 +326,7 @@
         });
       });
 
+      // ---------- Query string messages ----------
       const params = new URLSearchParams(location.search);
 
       if (params.get('registered') === '1') {
@@ -298,6 +342,30 @@
         setMsg('Could not sign in with that provider. Please try again.');
       }
 
+      // ---------- Logout confirmation toast ----------
+      // session.js stores a payload under 'ni_logout_toast' right before
+      // redirecting here. Read it, clear it, and show the toast from the
+      // right side. We ignore stale entries (> 60 s old) so reloading
+      // the login page later doesn't re-show an old message.
+      try {
+        const raw = sessionStorage.getItem('ni_logout_toast');
+        if (raw) {
+          sessionStorage.removeItem('ni_logout_toast');
+          const data = JSON.parse(raw);
+          if (Date.now() - (data.at || 0) < 60_000) {
+            const message = data.name
+              ? `${data.name} signed out`
+              : 'You have been signed out';
+            // Small delay so the page has fully painted before the
+            // toast slides in — feels polished rather than jarring.
+            setTimeout(() => showToast(message), 220);
+          }
+        }
+      } catch {
+        // sessionStorage unavailable — skip toast silently
+      }
+
+      // ---------- Initial state ----------
       showStep('phone');
     })();
   </script>

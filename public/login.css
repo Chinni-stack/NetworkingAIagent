@@ -132,10 +132,6 @@ html[data-theme=dark] .theme-toggle .moon{display:none}
   flex:none;
   box-shadow:0 2px 6px rgba(10,102,194,.25),0 0 0 1px rgba(124,58,237,.18);
 }
-
-/* Brand text — same font-size as the "Sign in" h1 heading.
-   Tighter letter-spacing keeps "Networking Intelligence" on one
-   line at 30px inside the 440px card. */
 .logo-text{
   font-size:clamp(24px,5vw,30px);
   font-weight:700;
@@ -310,7 +306,7 @@ html[data-theme=dark] .btn.primary{color:#fff}
 .link-btn:hover:not(:disabled){text-decoration:underline}
 .link-btn:disabled{color:var(--mut);opacity:.7;cursor:default}
 
-/* ---------- Social section (divider + buttons) ---------- */
+/* ---------- Social section ---------- */
 .social-section{}
 
 .divider{
@@ -404,7 +400,108 @@ html[data-theme=dark] .btn.primary{color:#fff}
 }
 .legal a{color:var(--pri);font-weight:600}
 
-/* ---------- Responsive ---------- */
+/* ============================================================
+   TOAST (slide in from right, used for logout confirmation)
+   ============================================================ */
+
+.ni-toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  max-width: calc(100vw - 40px);
+}
+
+.ni-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  max-width: 360px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: linear-gradient(135deg, var(--pri), var(--acc));
+  box-shadow:
+    0 10px 30px rgba(10, 102, 194, 0.35),
+    0 2px 8px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.15);
+
+  /* Off-screen to the right, slightly scaled down for a polished entry */
+  transform: translateX(calc(100% + 40px)) scale(0.92);
+  opacity: 0;
+
+  /* Slide + scale + fade — overshoots slightly for a spring feel */
+  transition:
+    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.35s ease;
+
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ni-toast.show {
+  transform: translateX(0) scale(1);
+  opacity: 1;
+}
+
+.ni-toast-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.ni-toast-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ni-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* Mobile: full-width minus 16px gutters, still slides from the right */
+@media (max-width: 520px) {
+  .ni-toast-container {
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    max-width: none;
+  }
+  .ni-toast {
+    min-width: 0;
+    max-width: none;
+    padding: 12px 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Reduced motion: instant show/hide, no slide */
+@media (prefers-reduced-motion: reduce) {
+  .ni-toast {
+    transition: opacity 0.2s ease;
+    transform: none;
+  }
+  .ni-toast.show {
+    transform: none;
+  }
+}
+
+/* ---------- Responsive (auth pages) ---------- */
 @media (max-width:520px){
   .auth-page{align-items:start;padding:20px 16px}
   .card{padding:24px 20px}
@@ -414,15 +511,10 @@ html[data-theme=dark] .btn.primary{color:#fff}
   .social-btn{height:44px;font-size:13.5px}
   .social-btn svg{width:18px;height:18px}
 
-  /* Keep the brand compact on mobile — logo-text inherits the
-     base clamp so it still matches the h1 size. */
   .logo{gap:10px;margin-bottom:20px}
   .logo-mark{width:34px;height:34px;font-size:17px}
 }
 
-/* On very small screens (< 380px), "Networking Intelligence" at
-   24px would overflow the card next to the mark. Drop to 20px
-   with slightly tighter spacing so it stays on one line. */
 @media (max-width:380px){
   .logo{gap:8px;margin-bottom:16px}
   .logo-mark{width:28px;height:28px;font-size:14px}
