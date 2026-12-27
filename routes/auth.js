@@ -245,19 +245,43 @@ router.get(
 );
 
 // ---------- OAuth: callback (must come before /:provider) ----------
+// Custom callback handler so we log the real Passport error to Render logs
+// instead of silently redirecting with a generic "oauth_failed".
 router.get(
   '/:provider/callback',
   (req, res, next) => {
     const provider = req.params.provider;
-    const cfg = PROVIDERS[provider];
 
+    // Log every incoming callback so we can trace failures on Render
+    console.log('[oauth callback]', {
+      provider,
+      hasCode: Boolean(req.query.code),
+      hasState: Boolean(req.query.state),
+      oauthError: req.query.error || null,
+      oauthErrorDesc: req.query.error_description || null,
+      hasSessionCookie: Boolean(req.cookies?.['oauth.sid']),
+      forwardedProto: req.get('x-forwarded-proto') || null,
+      host: req.get('host') || null,
+    });
+
+    const cfg = PROVIDERS[provider];
     if (!cfg || !cfg.enabled()) {
       return res.redirect('/login?error=oauth_not_configured');
     }
 
-    passport.authenticate(provider, {
-      session: false,
-      failureRedirect: '/login?error=oauth_failed',
+    passport.authenticate(provider, { session: false }, (err, user, info) => {
+      if (err) {
+        console.error('[oauth callback] ERROR:', err.message || err);
+        if (err.stack) console.error(err.stack);
+        if (err.oauthError) console.error('[oauth callback] oauthError:', err.oauthError);
+        return res.redirect('/login?error=oauth_failed');
+      }
+      if (!user) {
+        console.error('[oauth callback] NO USER — info:', JSON.stringify(info));
+        return res.redirect('/login?error=oauth_failed');
+      }
+      req.user = user;
+      next();
     })(req, res, next);
   },
   asyncHandler(async (req, res) => {
@@ -335,6 +359,15 @@ router.get('/:provider', (req, res, next) => {
   if (!cfg || !cfg.enabled()) {
     return res.redirect('/login?error=oauth_not_configured');
   }
+
+  // Log the exact callback URL the server is about to send to the provider.
+  // Compare this with what's registered in the provider console.
+  const generatedCallback = `${env.APP_URL}/api/auth/${provider}/callback`;
+  console.log(
+    '[oauth start] provider=%s callbackURL=%s',
+    provider,
+    generatedCallback
+  );
 
   passport.authenticate(provider, {
     session: false,
