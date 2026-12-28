@@ -2,85 +2,30 @@
 // PDF and DOCX files are read in the browser with pdf.js and mammoth, loaded from a CDN only when needed (no npm packages).
 (() => {
   /* ================================================================
-     HELPERS (unchanged signatures)
+     HELPERS
      ================================================================ */
   const ls = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
   const sv = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
+  const rm = k => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
   const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></svg>';
   const UPLOAD = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>';
   const uploadIcon = () => (typeof I !== 'undefined' && I && I.upload) || UPLOAD;
 
   /* ================================================================
-     ENHANCED STYLES
+     STYLES
      ================================================================ */
   document.head.insertAdjacentHTML('beforeend', `<style>
-    /* ===== Original styles (preserved) ===== */
-    .rs-form{display:grid;gap:10px}
-    .rs-form input,.rs-form textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;outline:0;width:100%;font:inherit;color:var(--tx);resize:vertical;transition:border-color .18s ease,box-shadow .18s ease}
+    /* ===== Base form controls ===== */
+    .rs-form{display:grid;gap:12px}
+    .rs-form input,.rs-form textarea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 14px;outline:0;width:100%;font:inherit;color:var(--tx);resize:vertical;transition:border-color .18s ease,box-shadow .18s ease;box-sizing:border-box}
     .rs-form input:focus,.rs-form textarea:focus{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
-    .rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
-    .rs-score{font-size:46px;font-weight:700;line-height:1}
-    .rs-row{display:grid;gap:4px;margin-top:10px}.rs-row .top{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:13px}
-    .rs-list{padding-left:20px;display:grid;gap:10px;margin-top:8px}.rs-list li{min-width:0}
-    .rs-card{margin-top:14px}.rs-card h3{margin-bottom:6px}
+    .rs-form input::placeholder,.rs-form textarea::placeholder{color:var(--mut)}
 
-    /* ===== NEW: Animations ===== */
-    @keyframes rs-fade-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-    @keyframes rs-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-    @keyframes rs-pulse{0%,100%{opacity:1}50%{opacity:.55}}
-    @keyframes rs-spin{to{transform:rotate(360deg)}}
-    @keyframes rs-pop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
-    @keyframes rs-draw{from{width:0}}
+    /* ===== Grid ===== */
+    .rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-top:14px}
+    .rs-grid > .card{min-width:0;overflow-wrap:anywhere}
 
-    /* ===== NEW: Staggered entrance ===== */
-    .rs-stagger > *{animation:rs-fade-up .42s cubic-bezier(.2,.7,.3,1) both}
-    .rs-stagger > *:nth-child(1){animation-delay:0s}
-    .rs-stagger > *:nth-child(2){animation-delay:.06s}
-    .rs-stagger > *:nth-child(3){animation-delay:.12s}
-    .rs-stagger > *:nth-child(4){animation-delay:.18s}
-    .rs-stagger > *:nth-child(5){animation-delay:.24s}
-    .rs-stagger > *:nth-child(6){animation-delay:.30s}
-    .rs-stagger > *:nth-child(7){animation-delay:.36s}
-
-    /* ===== NEW: Skeleton ===== */
-    .rs-skel{background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--soft) 65%,var(--pri) 18%) 50%,var(--soft) 75%);background-size:200% 100%;animation:rs-shimmer 1.4s linear infinite;border-radius:8px}
-    .rs-skel-line{height:12px;margin-bottom:8px}
-    .rs-skel-line.w60{width:60%}
-    .rs-skel-line.w80{width:80%}
-    .rs-skel-line.w40{width:40%}
-    .rs-skel-big{height:56px;width:140px;border-radius:10px;margin-bottom:14px}
-    .rs-skel-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
-    .rs-skel-row{height:10px;border-radius:5px;margin-bottom:6px}
-    .rs-skel-chart{height:8px;border-radius:4px;margin-bottom:10px}
-    .rs-skel-person{height:56px;border-radius:8px;margin-bottom:8px}
-
-    /* ===== NEW: Progress bar ===== */
-    .rs-prog{height:3px;background:var(--soft);border-radius:2px;overflow:hidden;position:relative;margin-top:10px}
-    .rs-prog::after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,var(--pri),var(--acc),var(--pri));background-size:200% 100%;animation:rs-prog-slide 1.3s linear infinite}
-    @keyframes rs-prog-slide{0%{transform:translateX(-100%);background-position:200% 0}100%{transform:translateX(350%);background-position:-200% 0}}
-    .rs-prog.hidden{display:none}
-
-    /* ===== NEW: Enhanced drop zone ===== */
-    .rs-drop{position:relative;overflow:hidden;transition:border-color .2s ease,background .2s ease,transform .15s ease}
-    .rs-drop:hover{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 5%,var(--surface))}
-    .rs-drop.over{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--surface));transform:scale(1.01);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
-    .rs-drop svg{width:40px;height:40px;color:var(--pri);margin-bottom:8px}
-    .rs-drop.busy{pointer-events:none;opacity:.7}
-    .rs-drop.busy::after{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 70%,transparent)}
-    .rs-drop-spinner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;border:3px solid var(--soft);border-top-color:var(--pri);border-radius:50%;animation:rs-spin .8s linear infinite;display:none;z-index:2}
-    .rs-drop.busy .rs-drop-spinner{display:block}
-
-    /* ===== NEW: Word count bar ===== */
-    .rs-count{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--mut);margin-top:-4px;padding:0 2px}
-    .rs-count strong{color:var(--tx);font-weight:600}
-    .rs-count.low strong{color:var(--gold)}
-    .rs-count.ok strong{color:var(--green)}
-    .rs-count-bar{flex:1;height:3px;background:var(--soft);border-radius:2px;overflow:hidden;margin:0 8px;max-width:120px}
-    .rs-count-fill{height:100%;background:var(--pri);border-radius:2px;transition:width .3s ease,background .2s ease}
-    .rs-count.ok .rs-count-fill{background:var(--green)}
-    .rs-count.low .rs-count-fill{background:var(--gold)}
-
-    /* ===== NEW: Score display ===== */
+    /* ===== Score ===== */
     .rs-score-wrap{position:relative;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
     .rs-score{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:color .4s ease}
     .rs-score-unit{font-size:15px;color:var(--mut);font-weight:600}
@@ -93,37 +38,98 @@
     .rs-score-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--pri),var(--acc));transition:width 1s cubic-bezier(.2,.7,.3,1);position:relative;overflow:hidden}
     .rs-score-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);background-size:200% 100%;animation:rs-shimmer 1.6s linear infinite}
 
-    /* ===== NEW: Breakdown rows ===== */
-    .rs-row{transition:transform .15s ease}
+    /* ===== Rows ===== */
+    .rs-row{display:grid;gap:4px;margin-top:10px;transition:transform .15s ease}
     .rs-row:hover{transform:translateX(2px)}
-    .rs-row .top{font-weight:600;font-size:13px}
+    .rs-row .top{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:13px}
     .rs-row .sc{transition:background .2s ease}
     .rs-row .sc i{transition:width .9s cubic-bezier(.2,.7,.3,1);display:block}
 
-    /* ===== NEW: Copyable tags ===== */
-    .rs-tag{display:inline-flex;align-items:center;gap:5px;background:var(--soft);color:var(--tx);border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:all .15s ease}
-    .rs-tag:hover{border-color:var(--pri);color:var(--pri);transform:translateY(-1px);box-shadow:0 2px 6px -2px color-mix(in srgb,var(--pri) 40%,transparent)}
-    .rs-tag:active{transform:translateY(0) scale(.97)}
-    .rs-tag.copied{background:var(--green);color:#fff;border-color:var(--green)}
-    .rs-tag.missing{background:color-mix(in srgb,var(--gold) 14%,var(--soft));border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
+    /* ===== Lists ===== */
+    .rs-list{padding-left:20px;display:grid;gap:10px;margin-top:8px}
+    .rs-list li{min-width:0}
 
-    /* ===== NEW: Role / company cards ===== */
-    .rs-role-card{position:relative;transition:box-shadow .2s ease,border-color .2s ease}
-    .rs-role-card:hover{box-shadow:0 6px 18px -8px color-mix(in srgb,var(--pri) 40%,transparent)}
-    .rs-role-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin-bottom:4px}
-    .rs-role-title .rs-role-icon{font-size:18px}
+    /* ===== Cards ===== */
+    .rs-card{margin-top:14px}.rs-card h3{margin-bottom:6px}
 
-    /* ===== NEW: Person item ===== */
-    .rs-person{padding:10px;border-radius:8px;background:var(--soft);transition:background .15s ease;display:flex;flex-direction:column;gap:6px}
-    .rs-person:hover{background:color-mix(in srgb,var(--soft) 60%,var(--pri) 8%)}
-    .rs-person-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
-    .rs-person-name{font-weight:700;font-size:14px}
-    .rs-person-meta{font-size:12.5px;color:var(--mut)}
-    .rs-person-reason{font-size:12.5px;color:var(--tx);margin-top:2px}
-    .rs-person-actions{display:flex;gap:6px;margin-top:4px}
+    /* ===== Animations ===== */
+    @keyframes rs-fade-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes rs-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+    @keyframes rs-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+    @keyframes rs-spin{to{transform:rotate(360deg)}}
+    @keyframes rs-pop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
+    @keyframes rs-draw{from{width:0}}
 
-    /* ===== NEW: Better buttons ===== */
-    .rs-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--tx);font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:all .18s ease}
+    .rs-stagger > *{animation:rs-fade-up .42s cubic-bezier(.2,.7,.3,1) both}
+    .rs-stagger > *:nth-child(1){animation-delay:0s}
+    .rs-stagger > *:nth-child(2){animation-delay:.06s}
+    .rs-stagger > *:nth-child(3){animation-delay:.12s}
+    .rs-stagger > *:nth-child(4){animation-delay:.18s}
+    .rs-stagger > *:nth-child(5){animation-delay:.24s}
+    .rs-stagger > *:nth-child(6){animation-delay:.30s}
+    .rs-stagger > *:nth-child(7){animation-delay:.36s}
+
+    /* ===== Skeleton ===== */
+    .rs-skel{background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--soft) 65%,var(--pri) 18%) 50%,var(--soft) 75%);background-size:200% 100%;animation:rs-shimmer 1.4s linear infinite;border-radius:8px}
+    .rs-skel-line{height:12px;margin-bottom:8px}
+    .rs-skel-line.w60{width:60%}.rs-skel-line.w80{width:80%}.rs-skel-line.w40{width:40%}
+    .rs-skel-big{height:56px;width:140px;border-radius:10px;margin-bottom:14px}
+    .rs-skel-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+    .rs-skel-chart{height:8px;border-radius:4px;margin-bottom:10px}
+    .rs-skel-person{height:56px;border-radius:8px;margin-bottom:8px}
+
+    /* ===== Drop zone ===== */
+    .rs-drop{position:relative;overflow:hidden;transition:border-color .2s ease,background .2s ease,transform .15s ease;display:flex !important;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 20px !important;cursor:pointer;border:1.5px dashed var(--line);border-radius:12px;background:var(--surface);gap:4px;box-sizing:border-box;max-width:100%}
+    .rs-drop:hover{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 5%,var(--surface))}
+    .rs-drop.over{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--surface));transform:scale(1.01);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
+    .rs-drop svg{width:40px;height:40px;color:var(--pri);margin-bottom:8px;flex:none}
+    .rs-drop.busy{pointer-events:none;opacity:.7}
+    .rs-drop.busy::after{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+    .rs-drop-spinner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;border:3px solid var(--soft);border-top-color:var(--pri);border-radius:50%;animation:rs-spin .8s linear infinite;display:none;z-index:2}
+    .rs-drop.busy .rs-drop-spinner{display:block}
+    .rs-drop-title{font-size:14px;font-weight:600;color:var(--tx);line-height:1.35}
+    .rs-drop-sub{font-size:12.5px;color:var(--mut);margin:0;max-width:380px;line-height:1.45}
+
+    /* ===== Resume text toggle ===== */
+    .rs-text-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--tx);text-align:left;transition:all .18s ease;min-height:44px;box-sizing:border-box}
+    .rs-text-toggle:hover{border-color:var(--pri);color:var(--pri)}
+    .rs-chev{display:inline-block;transition:transform .2s ease;flex:none;font-size:11px;line-height:1}
+    .rs-text-toggle.open .rs-chev{transform:rotate(90deg)}
+    .rs-text-toggle-label{flex:1;min-width:0}
+    .rs-text-toggle-meta{font-size:11.5px;font-weight:500;color:var(--mut);flex:none}
+    #rs-text-wrap{margin-top:8px;display:grid;gap:8px}
+    #rs-text-wrap[hidden]{display:none}
+
+    /* ===== Word count bar ===== */
+    .rs-count{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--mut);padding:0 2px;gap:8px;flex-wrap:wrap}
+    .rs-count strong{color:var(--tx);font-weight:600}
+    .rs-count.low strong{color:var(--gold)}
+    .rs-count.ok strong{color:var(--green)}
+    .rs-count-bar{flex:1;height:3px;background:var(--soft);border-radius:2px;overflow:hidden;max-width:120px;min-width:40px}
+    .rs-count-fill{height:100%;background:var(--pri);border-radius:2px;transition:width .3s ease,background .2s ease;display:block}
+    .rs-count.ok .rs-count-fill{background:var(--green)}
+    .rs-count.low .rs-count-fill{background:var(--gold)}
+
+    /* ===== Section title ===== */
+    .rs-section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:6px 0 2px;display:flex;align-items:center;gap:8px}
+    .rs-section-title::after{content:'';flex:1;height:1px;background:var(--line)}
+
+    /* ===== Hint ===== */
+    .rs-hint{font-size:12px;color:var(--mut);display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 4%,var(--soft));border:1px solid color-mix(in srgb,var(--pri) 15%,var(--line));line-height:1.5}
+    .rs-hint-icon{flex:none;font-size:13px;color:var(--pri)}
+
+    /* ===== Summary strip ===== */
+    .rs-strip{display:flex;gap:10px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:14px;align-items:center}
+    .rs-strip-item{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mut)}
+    .rs-strip-item strong{color:var(--tx);font-weight:700}
+    .rs-strip-item.icon{font-size:16px}
+    .rs-strip-sep{width:1px;height:16px;background:var(--line)}
+
+    /* ===== Actions row ===== */
+    .rs-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+
+    /* ===== Buttons ===== */
+    .rs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--tx);font:inherit;font-weight:600;font-size:13.5px;cursor:pointer;transition:all .18s ease;min-height:40px;box-sizing:border-box}
     .rs-btn:hover:not(:disabled){border-color:var(--pri);color:var(--pri);transform:translateY(-1px);box-shadow:0 4px 12px -6px color-mix(in srgb,var(--pri) 50%,transparent)}
     .rs-btn:active:not(:disabled){transform:translateY(0) scale(.97)}
     .rs-btn:disabled{opacity:.5;cursor:not-allowed}
@@ -131,66 +137,137 @@
     .rs-btn.pri:hover:not(:disabled){filter:brightness(1.08);color:#fff}
     .rs-btn.spinning::before{content:'';display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rs-spin .8s linear infinite;margin-right:2px}
 
-    /* ===== NEW: Error / empty states ===== */
+    /* ===== Tags ===== */
+    .rs-tag{display:inline-flex;align-items:center;gap:5px;background:var(--soft);color:var(--tx);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:all .15s ease;min-height:30px}
+    .rs-tag:hover{border-color:var(--pri);color:var(--pri);transform:translateY(-1px);box-shadow:0 2px 6px -2px color-mix(in srgb,var(--pri) 40%,transparent)}
+    .rs-tag:active{transform:translateY(0) scale(.97)}
+    .rs-tag.copied{background:var(--green);color:#fff;border-color:var(--green)}
+    .rs-tag.missing{background:color-mix(in srgb,var(--gold) 14%,var(--soft));border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
+
+    /* ===== Role / company cards ===== */
+    .rs-role-card{position:relative;transition:box-shadow .2s ease,border-color .2s ease}
+    .rs-role-card:hover{box-shadow:0 6px 18px -8px color-mix(in srgb,var(--pri) 40%,transparent)}
+    .rs-role-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin-bottom:4px;flex-wrap:wrap}
+    .rs-role-title .rs-role-icon{font-size:18px}
+    .rs-role-title .sub{font-weight:600;font-size:12.5px}
+
+    /* ===== Person item ===== */
+    .rs-person{padding:12px;border-radius:10px;background:var(--soft);transition:background .15s ease;display:flex;flex-direction:column;gap:6px}
+    .rs-person:hover{background:color-mix(in srgb,var(--soft) 60%,var(--pri) 8%)}
+    .rs-person-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+    .rs-person-name{font-weight:700;font-size:14px}
+    .rs-person-name a{color:var(--pri);text-decoration:none}
+    .rs-person-name a:hover{text-decoration:underline}
+    .rs-person-meta{font-size:12.5px;color:var(--mut)}
+    .rs-person-reason{font-size:12.5px;color:var(--tx);margin-top:2px;line-height:1.45}
+    .rs-person-actions{display:flex;gap:6px;margin-top:6px}
+
+    /* ===== Empty state ===== */
     .rs-empty{text-align:center;padding:56px 24px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:14px}
     .rs-empty-icon{font-size:44px;opacity:.75}
     .rs-empty h3{font-size:16px;margin:0}
     .rs-empty p{margin:0;color:var(--mut);font-size:13px;max-width:360px}
 
-    /* ===== NEW: Refresh button ===== */
-    .rs-refresh{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--mut);cursor:pointer;transition:all .15s ease;font-weight:600}
+    /* ===== Refresh button ===== */
+    .rs-refresh{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--mut);cursor:pointer;transition:all .15s ease;font-weight:600;min-height:34px}
     .rs-refresh:hover{border-color:var(--pri);color:var(--pri)}
     .rs-refresh.spinning svg{animation:rs-spin .9s linear infinite}
     .rs-refresh svg{width:14px;height:14px}
 
-    /* ===== NEW: Live badge ===== */
-    .rs-live{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+    /* ===== Live badge ===== */
+    .rs-live{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
     .rs-live::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:rs-ping 1.8s ease-out infinite}
     @keyframes rs-ping{0%{box-shadow:0 0 0 0 currentColor}80%,100%{box-shadow:0 0 0 7px transparent}}
     .rs-live.working{background:color-mix(in srgb,var(--gold) 16%,transparent);color:var(--gold)}
 
-    /* ===== NEW: Form section title ===== */
-    .rs-section-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:4px 0 2px;display:flex;align-items:center;gap:8px}
-    .rs-section-title::after{content:'';flex:1;height:1px;background:var(--line)}
-
-    /* ===== NEW: Footer hint ===== */
-    .rs-hint{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--pri) 4%,var(--soft));border:1px solid color-mix(in srgb,var(--pri) 15%,var(--line))}
-    .rs-hint-icon{flex:none;font-size:13px;color:var(--pri)}
-
-    /* ===== NEW: Analysis summary strip ===== */
-    .rs-strip{display:flex;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:14px;align-items:center}
-    .rs-strip-item{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mut)}
-    .rs-strip-item strong{color:var(--tx);font-weight:700}
-    .rs-strip-item.icon{font-size:16px}
-    .rs-strip-sep{width:1px;height:16px;background:var(--line)}
-
-    /* ===== Responsive ===== */
-    @media(max-width: 960px) {
-      .rs-grid{grid-template-columns: 1fr}
-      .rs-score{font-size: 48px}
+    /* ===== Responsive — tablet ===== */
+    @media(max-width: 960px){
+      .rs-grid{grid-template-columns:1fr}
+      .rs-score{font-size:48px}
     }
-    @media(max-width: 640px) {
-      .rs-form input, .rs-form textarea { font-size: 16px; } /* prevent iOS zoom */
-      .rs-drop svg { width: 32px; height: 32px; }
-      .rs-strip { padding: 8px 12px; gap: 8px; }
-      .rs-strip-sep { display: none; }
-      .rs-role-title { font-size: 14px; }
-      .rs-person-head { flex-direction: column; gap: 4px; }
-      .rs-person-actions { width: 100%; }
-      .rs-person-actions .rs-btn { flex: 1; justify-content: center; }
-      .rs-score { font-size: 42px; }
+
+    /* ===== Responsive — mobile ===== */
+    @media(max-width: 640px){
+      /* Prevent iOS zoom */
+      .rs-form input, .rs-form textarea{font-size:16px !important;padding:12px 14px !important}
+
+      /* Drop zone — compact */
+      .rs-drop{padding:22px 14px !important;border-radius:12px;min-height:auto !important}
+      .rs-drop svg{width:32px !important;height:32px !important;margin-bottom:6px}
+      .rs-drop-title{font-size:13px !important}
+      .rs-drop-sub{font-size:11.5px !important}
+
+      /* Toggle */
+      .rs-text-toggle{padding:12px 14px;font-size:13px}
+
+      /* Word count — wrap nicely */
+      .rs-count{font-size:11px}
+      .rs-count-bar{max-width:80px}
+
+      /* Stack buttons */
+      .rs-actions{flex-direction:column;gap:8px}
+      .rs-actions .rs-btn{width:100%;min-height:44px;padding:10px 16px;font-size:14px}
+
+      /* Section title */
+      .rs-section-title{font-size:11px;margin:8px 0 4px}
+
+      /* Strip */
+      .rs-strip{padding:10px 12px;gap:6px}
+      .rs-strip-item{font-size:12px}
+      .rs-strip-sep{display:none}
+
+      /* Score */
+      .rs-score{font-size:40px}
+      .rs-score-wrap{gap:6px}
+      .rs-score-unit{font-size:13.5px}
+      .rs-score-badge{font-size:11px;padding:2px 8px}
+
+      /* Tags */
+      .rs-tag{min-height:32px;padding:6px 12px;font-size:12.5px}
+
+      /* Role cards */
+      .rs-role-card{padding:14px !important}
+      .rs-role-title{font-size:15px}
+      .rs-role-title .rs-role-icon{font-size:16px}
+
+      /* Person items */
+      .rs-person{padding:11px}
+      .rs-person-head{flex-direction:column;gap:4px}
+      .rs-person-actions{width:100%}
+      .rs-person-actions .rs-btn{width:100%;min-height:38px;padding:8px 14px;font-size:13px}
+
+      /* Empty state */
+      .rs-empty{padding:40px 18px}
+      .rs-empty-icon{font-size:36px}
+
+      /* Lists */
+      .rs-list{padding-left:18px;gap:8px}
+
+      /* Hint */
+      .rs-hint{padding:10px;font-size:11.5px}
+
+      /* Textarea height on mobile */
+      #rs-text{min-height:140px}
+      #rs-jd{min-height:96px}
+    }
+
+    /* ===== Very small phones ===== */
+    @media(max-width: 360px){
+      .rs-score{font-size:34px}
+      .rs-btn{padding:9px 14px;font-size:13.5px}
+      .rs-drop{padding:18px 12px !important}
     }
 
     /* ===== Reduced motion ===== */
-    @media(prefers-reduced-motion: reduce) {
-      .rs-stagger > *, .rs-skel, .rs-prog::after, .rs-live::before, .rs-score-fill::after,
+    @media(prefers-reduced-motion: reduce){
+      .rs-stagger > *, .rs-skel, .rs-live::before, .rs-score-fill::after,
       .rs-drop-spinner, .rs-btn.spinning::before, .rs-refresh.spinning svg { animation: none !important; }
       .rs-btn, .rs-tag, .rs-row, .rs-role-card, .rs-person, .rs-drop, .rs-score-fill, .rs-row .sc i { transition: none !important; }
     }
   </style>`);
 
   /* ================================================================
-     NAV INJECTION (unchanged)
+     NAV INJECTION
      ================================================================ */
   for (const sel of ['#nav', '#tabs']) {
     const host = $(sel);
@@ -199,7 +276,7 @@
   TITLES.resume = 'Resume';
 
   /* ================================================================
-     FILE READING (unchanged)
+     FILE READING
      ================================================================ */
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const PDFW = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -209,8 +286,8 @@
     if (ready()) return res();
     const el = document.createElement('script');
     el.src = src;
-    el.onload = () => ready() ? res() : rej(new Error('The file reader did not start. Paste your resume text instead.'));
-    el.onerror = () => { el.remove(); rej(new Error('Could not load the file reader. Check your connection or paste your resume text instead.')); };
+    el.onload = () => ready() ? res() : rej(new Error('The file reader did not start. Try again.'));
+    el.onerror = () => { el.remove(); rej(new Error('Could not load the file reader. Check your connection or try a different file.')); };
     document.head.appendChild(el);
   });
 
@@ -247,7 +324,6 @@
   const tone = s => s >= 80 ? 'var(--green)' : s >= 65 ? 'var(--c3)' : s >= 50 ? 'var(--gold)' : 'var(--red)';
   const scoreClass = s => s >= 80 ? 'excellent' : s >= 65 ? 'good' : s >= 50 ? 'okay' : 'weak';
 
-  /* Animated count-up */
   const countUp = (el, target, dur = 900) => {
     if (!el) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -267,7 +343,6 @@
     ? '<ul class="rs-list">' + a.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
     : '<p class="sub">Nothing to show.</p>';
 
-  /* Copyable tags */
   const tags = (a, opts = {}) => {
     if (!a || !a.length) return '';
     return `<div class="tags" style="gap:6px;display:flex;flex-wrap:wrap;margin-top:6px">${a.map(x => `
@@ -359,7 +434,6 @@
       </div>
 
       <div class="rs-grid rs-stagger">
-        <!-- ATS score -->
         <div class="card">
           <h3>ATS score</h3>
           <div class="rs-score-wrap">
@@ -379,7 +453,6 @@
           <p class="sub" style="margin-top:12px">This is an estimate from common ATS rules (headings, contact details, length, action verbs, numbers${a.has_jd ? ', keywords' : ''}). No real ATS was used.${a.has_jd ? '' : ' Add a job description to get a keyword-match score.'}</p>
         </div>
 
-        <!-- Profile -->
         <div class="card">
           <h3>Your profile</h3>
           ${p.headline ? `<p><b>${esc(p.headline)}</b></p>` : ''}
@@ -393,25 +466,22 @@
           ` : ''}
         </div>
 
-        <!-- Fixes -->
         <div class="card">
           <h3>What to fix</h3>
           ${ul(r.fixes)}
         </div>
 
-        <!-- Strengths -->
         <div class="card">
           <h3>Strengths</h3>
           ${ul(r.strengths)}
         </div>
       </div>
 
-      <!-- Roles -->
       <div class="card rs-card">
         <h3>Roles to target for referrals</h3>
         <p class="sub">Roles that fit your resume, with the people in your network whose titles match them.</p>
       </div>
-      ${r.roles.map((x, i) => `
+      ${r.roles.map(x => `
         <div class="card rs-role-card rs-stagger" style="margin-top:14px">
           <div class="rs-role-title"><span class="rs-role-icon">🎯</span>${esc(x.title)}</div>
           <p class="sub" style="margin-bottom:6px">${esc(x.why)}</p>
@@ -419,7 +489,6 @@
           ${x.people.length ? `<ul class="rs-list" style="margin-top:12px">${x.people.map(pp => person(pp, x.title)).join('')}</ul>` : '<p class="sub" style="margin-top:8px">No one in your network has a title matching this role yet.</p>'}
         </div>`).join('')}
 
-      <!-- Companies -->
       ${r.companies.length ? `
         <div class="card rs-card">
           <h3>Companies in your network that fit you</h3>
@@ -429,7 +498,7 @@
           <div class="card rs-role-card rs-stagger" style="margin-top:14px">
             <div class="rs-role-title"><span class="rs-role-icon">🏢</span>
               <a class="co" href="#/company/${encodeURIComponent(c.company)}">${esc(c.company)}</a>
-              <span class="sub" style="font-weight:600;font-size:12.5px">${c.n} people</span>
+              <span class="sub">${c.n} people</span>
             </div>
             <p class="sub" style="margin-bottom:6px">${esc(c.reason)}</p>
             <ul class="rs-list" style="margin-top:12px">${c.people.map(pp => person(pp, (r.roles[0] && r.roles[0].title) || '')).join('')}</ul>
@@ -440,7 +509,6 @@
         Suggestions are AI opinions based on your resume text and your connections' titles. Review every message before you send it yourself.
       </p>`;
 
-    /* Animate score + bars */
     requestAnimationFrame(() => {
       const scoreEl = o.querySelector('.rs-score');
       if (scoreEl) countUp(scoreEl, Number(scoreEl.dataset.score || 0), 900);
@@ -453,7 +521,6 @@
         setTimeout(() => { el.style.width = w + '%'; }, 120);
       });
 
-      /* Refresh button */
       const ref = o.querySelector('#rsRefresh');
       if (ref) ref.onclick = () => {
         ref.classList.add('spinning');
@@ -462,7 +529,6 @@
       };
     });
 
-    /* Store about text for draft messages */
     ABOUT = p.about || '';
   };
 
@@ -485,27 +551,35 @@
         <label class="drop rs-drop" id="rs-drop" for="rs-file">
           <div class="rs-drop-spinner" aria-hidden="true"></div>
           ${uploadIcon()}
-          <div><b>Drop your resume here, or click to browse</b></div>
-          <p class="sub">PDF, DOCX or TXT, up to 5 MB. The file is read in your browser — never uploaded to a server.</p>
+          <div class="rs-drop-title">Drop your resume here, or tap to browse</div>
+          <p class="rs-drop-sub">PDF, DOCX or TXT, up to 5 MB. Read in your browser — never uploaded.</p>
           <input id="rs-file" type="file" accept=".pdf,.docx,.txt,.md" hidden>
         </label>
 
-        <p class="sub" id="rs-status" style="margin:10px 0;min-height:18px">${savedText ? '✓ Loaded your saved resume text.' : ''}</p>
+        <p class="sub" id="rs-status" style="margin:10px 0 0;min-height:18px"></p>
 
-        <div class="rs-form">
+        <div class="rs-form" style="margin-top:14px">
           <div class="rs-section-title">Resume text</div>
-          <textarea id="rs-text" rows="8" placeholder="…or paste your resume text here">${esc(savedText)}</textarea>
-          <div class="rs-count" id="rs-count">
-            <strong data-wc>0</strong> words
-            <span class="rs-count-bar"><span class="rs-count-fill" data-wc-bar></span></span>
-            <span data-wc-hint></span>
+          <button class="rs-text-toggle" id="rs-toggle-text" type="button" aria-expanded="false" aria-controls="rs-text-wrap">
+            <span class="rs-chev" aria-hidden="true">▸</span>
+            <span class="rs-text-toggle-label">Show extracted text</span>
+            <span class="rs-text-toggle-meta" id="rs-text-meta"></span>
+          </button>
+
+          <div id="rs-text-wrap" hidden>
+            <textarea id="rs-text" rows="8" placeholder="…or paste your resume text here">${esc(savedText)}</textarea>
+            <div class="rs-count" id="rs-count">
+              <strong data-wc>0</strong> words
+              <span class="rs-count-bar"><span class="rs-count-fill" data-wc-bar></span></span>
+              <span data-wc-hint></span>
+            </div>
           </div>
 
           <div class="rs-section-title">Context (optional)</div>
-          <input id="rs-role" placeholder="Role you want (optional), e.g. ML Engineer" value="${esc(savedRole)}" maxlength="150">
+          <input id="rs-role" placeholder="Role you want (optional), e.g. ML Engineer" value="${esc(savedRole)}" maxlength="150" autocomplete="off">
           <textarea id="rs-jd" rows="4" maxlength="4000" placeholder="Job description (optional): adds a keyword-match score"></textarea>
 
-          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="rs-actions">
             <button class="rs-btn pri" id="rs-go">✨ Analyze resume</button>
             <button class="rs-btn" id="rs-clear">Clear</button>
           </div>
@@ -519,17 +593,37 @@
 
       <div id="rs-out"></div>`;
 
-    /* ================================================================
-       WORD COUNT INDICATOR
-       ================================================================ */
+    /* ---------- Elements ---------- */
     const textEl = $('#rs-text');
+    const textWrap = $('#rs-text-wrap');
+    const toggleBtn = $('#rs-toggle-text');
+    const textMeta = $('#rs-text-meta');
     const countWrap = $('#rs-count');
     const wcEl = countWrap?.querySelector('[data-wc]');
     const wcBar = countWrap?.querySelector('[data-wc-bar]');
     const wcHint = countWrap?.querySelector('[data-wc-hint]');
+    const statusEl = $('#rs-status');
+    const dropEl = $('#rs-drop');
 
+    const setStatus = m => { if (statusEl) statusEl.textContent = m || ''; };
+
+    /* ---------- Toggle visibility of extracted text ---------- */
+    let textOpen = false;
+    const setTextOpen = open => {
+      textOpen = open;
+      if (textWrap) textWrap.hidden = !open;
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        toggleBtn.classList.toggle('open', open);
+        const label = toggleBtn.querySelector('.rs-text-toggle-label');
+        if (label) label.textContent = open ? 'Hide extracted text' : 'Show extracted text';
+      }
+    };
+    toggleBtn?.addEventListener('click', () => setTextOpen(!textOpen));
+
+    /* ---------- Word count ---------- */
     const updateCount = () => {
-      const t = textEl.value;
+      const t = textEl?.value || '';
       const n = words(t);
       if (wcEl) wcEl.textContent = n.toLocaleString();
       if (wcBar) {
@@ -548,22 +642,23 @@
         else if (n < 600) wcHint.textContent = 'Great length';
         else wcHint.textContent = 'Very detailed';
       }
+      if (textMeta) {
+        textMeta.textContent = n === 0 ? '' : n.toLocaleString() + ' words';
+      }
     };
     if (textEl) {
       textEl.addEventListener('input', updateCount);
       updateCount();
     }
 
-    /* ================================================================
-       FILE READING
-       ================================================================ */
-    const status = m => { const el = $('#rs-status'); if (el) el.textContent = m; };
-    const dropEl = $('#rs-drop');
+    /* Start collapsed — always hidden by default */
+    setTextOpen(false);
 
+    /* ---------- File reading ---------- */
     const take = async f => {
       if (f.size > 5 * 1024 * 1024) return toast('That file is larger than 5 MB', 'error');
       const ext = (f.name.split('.').pop() || '').toLowerCase();
-      status('Reading ' + f.name + '…');
+      setStatus('Reading ' + f.name + '…');
       if (dropEl) dropEl.classList.add('busy');
       try {
         let t;
@@ -578,14 +673,14 @@
         updateCount();
         const n = words(t);
         if (n < 80) {
-          status(`Only ${n} words were found. If this is a scanned or image-based PDF, ATS systems cannot read it either. Paste your text instead.`);
-          toast('Very few words detected — check the extracted text', 'error');
+          setStatus(`Only ${n} words were found. If this is a scanned or image-based PDF, ATS systems cannot read it either. Try a text-based PDF or DOCX.`);
+          toast('Very few words detected — check the file', 'error');
         } else {
-          status(`✓ Read ${n} words from ${f.name}. Check the text below, then click Analyze.`);
+          setStatus(`✓ Read ${n} words from ${f.name}. Click "Analyze resume" when ready.`);
           toast(`Read ${n} words from ${f.name}`, 'success');
         }
       } catch (e) {
-        status('');
+        setStatus('');
         toast(e.message || 'Could not read that file', 'error');
       } finally {
         if (dropEl) dropEl.classList.remove('busy');
@@ -606,29 +701,25 @@
       }));
     }
 
-    /* ================================================================
-       CLEAR
-       ================================================================ */
+    /* ---------- Clear ---------- */
     $('#rs-clear').onclick = () => {
-      try {
-        localStorage.removeItem('resume_text');
-        localStorage.removeItem('resume_role');
-      } catch { /* ignore */ }
-      $('#rs-text').value = '';
-      $('#rs-jd').value = '';
-      $('#rs-out').innerHTML = '';
+      rm('resume_text'); rm('resume_role');
+      if (textEl) textEl.value = '';
+      const jd = $('#rs-jd'); if (jd) jd.value = '';
+      const out = $('#rs-out'); if (out) out.innerHTML = '';
       ABOUT = '';
       updateCount();
-      status('Cleared.');
+      setTextOpen(false);
+      setStatus('Cleared.');
       toast('Cleared', 'success');
     };
 
-    /* ================================================================
-       ANALYZE
-       ================================================================ */
+    /* ---------- Analyze ---------- */
     $('#rs-go').onclick = async e => {
-      const resume = $('#rs-text').value.trim();
-      if (resume.length < 200) return toast('Add your resume first (upload a file or paste the text)', 'error');
+      const resume = (textEl?.value || '').trim();
+      if (resume.length < 200) {
+        return toast('Upload your resume first (a PDF, DOCX or TXT with at least a few lines of text)', 'error');
+      }
 
       const btn = e.currentTarget;
       const html = btn.innerHTML;
@@ -675,13 +766,14 @@
       }
     };
 
-    /* Restore saved resume — re-show the analysis strip if there's already text? No — user must click Analyze */
-
-    /* Keyboard shortcut: Ctrl/Cmd+Enter to analyze */
+    /* ---------- Keyboard shortcut: Ctrl/Cmd+Enter ---------- */
+    if (window._rsKeyHandler) {
+      document.removeEventListener('keydown', window._rsKeyHandler);
+    }
     const keyHandler = e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        const btn = $('#rs-go');
-        if (btn && !btn.disabled && $('#rs-text')?.closest('#view')) {
+        const btn = document.getElementById('rs-go');
+        if (btn && !btn.disabled) {
           e.preventDefault();
           btn.click();
         }
@@ -716,7 +808,7 @@
   });
 
   /* ================================================================
-     DRAFT MESSAGE BUTTONS (unchanged behavior)
+     DRAFT MESSAGE BUTTONS
      ================================================================ */
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rdraft]');
@@ -726,7 +818,7 @@
   });
 
   /* ================================================================
-     INITIAL ROUTE (if landing on resume page)
+     INITIAL ROUTE
      ================================================================ */
   if (location.hash.startsWith('#/resume')) route();
 })();

@@ -49,51 +49,23 @@
       </div>
 
       <h1>Sign in</h1>
-      <p class="subtitle">Use your phone, email, or a social account.</p>
-
-      <div class="tabs" role="tablist" aria-label="Sign-in method">
-        <button class="tab active" type="button" data-tab="phone" role="tab" aria-selected="true">Phone</button>
-        <button class="tab" type="button" data-tab="email" role="tab" aria-selected="false">Email</button>
-      </div>
-
-      <!-- Phone: step 1 -->
-      <form id="phone-form" class="stack" novalidate>
-        <div class="field">
-          <label for="phone">Phone number</label>
-          <input id="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" required autofocus>
-        </div>
-        <button class="btn primary" type="submit">Send code</button>
-      </form>
-
-      <!-- Phone: step 2 -->
-      <form id="code-form" class="stack" hidden novalidate>
-        <p class="small">We sent a code to <strong id="shown"></strong>.</p>
-        <div class="field">
-          <label for="code">Verification code</label>
-          <input id="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
-        </div>
-        <button class="btn primary" type="submit">Verify and sign in</button>
-        <div class="link-row">
-          <button class="link-btn" type="button" id="back">Change number</button>
-          <button class="link-btn" type="button" id="resend">Resend code</button>
-        </div>
-      </form>
+      <p class="subtitle">Use your email or a social account.</p>
 
       <!-- Email -->
-      <form id="email-form" class="stack" hidden novalidate>
+      <form id="email-form" class="stack" novalidate>
         <div class="field">
           <label for="email">Email</label>
-          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required autofocus>
         </div>
         <div class="field">
           <label for="password">Password</label>
           <input id="password" type="password" autocomplete="current-password" placeholder="Your password" required>
         </div>
-        <button class="btn primary" type="submit">Sign in with email</button>
+        <button class="btn primary" type="submit">Sign in</button>
         <p class="small">New here? <a href="/signup">Create an account</a></p>
       </form>
 
-      <!-- Social section: hidden when the user is on the Email tab -->
+      <!-- Social section -->
       <div id="social-section" class="social-section">
         <div class="divider">or continue with</div>
 
@@ -162,7 +134,6 @@
 
       container.appendChild(toast);
 
-      // Trigger slide-in on the next frame
       requestAnimationFrame(function () {
         toast.classList.add('show');
       });
@@ -174,11 +145,9 @@
         }, 500);
       };
 
-      // Auto-dismiss
       var lifetime = opts.duration || 4000;
       var timer = setTimeout(dismiss, lifetime);
 
-      // Click to dismiss early
       toast.addEventListener('click', function () {
         clearTimeout(timer);
         dismiss();
@@ -189,8 +158,6 @@
     (() => {
       const $ = (id) => document.getElementById(id);
       const msg = $('msg');
-      let phone = '';
-      let timer = null;
 
       function setMsg(text, isSuccess) {
         msg.textContent = text || '';
@@ -224,96 +191,6 @@
         }
       }
 
-      function showStep(step) {
-        $('phone-form').hidden = step !== 'phone';
-        $('code-form').hidden  = step !== 'code';
-        $('email-form').hidden = step !== 'email';
-
-        const social = $('social-section');
-        if (social) social.hidden = step === 'email';
-
-        if (step === 'phone') $('phone').focus();
-        if (step === 'code')  $('code').focus();
-        if (step === 'email') $('email').focus();
-      }
-
-      function countdown() {
-        let left = 30;
-        clearInterval(timer);
-        const tick = () => {
-          if (left <= 0) {
-            $('resend').disabled = false;
-            $('resend').textContent = 'Resend code';
-            clearInterval(timer);
-            return;
-          }
-          $('resend').disabled = true;
-          $('resend').textContent = `Resend in ${left}s`;
-          left -= 1;
-        };
-        tick();
-        timer = setInterval(tick, 1000);
-      }
-
-      document.querySelectorAll('.tab').forEach((tab) => {
-        tab.addEventListener('click', () => {
-          document.querySelectorAll('.tab').forEach((t) => {
-            t.classList.remove('active');
-            t.setAttribute('aria-selected', 'false');
-          });
-          tab.classList.add('active');
-          tab.setAttribute('aria-selected', 'true');
-          setMsg('');
-          showStep(tab.dataset.tab);
-        });
-      });
-
-      $('phone-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const btn = e.submitter || $('phone-form').querySelector('.primary');
-        busy(btn, async () => {
-          const raw = $('phone').value.replace(/[\s()\-]/g, '');
-          if (!/^\+[1-9]\d{7,14}$/.test(raw)) {
-            throw new Error('Use international format, e.g. +919876543210.');
-          }
-          phone = raw;
-          await post('/api/auth/send-otp', { phone });
-          $('shown').textContent = phone;
-          $('code').value = '';
-          showStep('code');
-          countdown();
-        });
-      });
-
-      $('code-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const btn = e.submitter || $('code-form').querySelector('.primary');
-        busy(btn, async () => {
-          const code = $('code').value.trim();
-          if (!/^\d{4,10}$/.test(code)) throw new Error('Enter the code from SMS.');
-          await post('/api/auth/verify-otp', { phone, code });
-          location.replace('/');
-        });
-      });
-
-      $('resend').addEventListener('click', async () => {
-        $('resend').disabled = true;
-        setMsg('');
-        try {
-          await post('/api/auth/send-otp', { phone });
-          countdown();
-        } catch (e) {
-          setMsg(e.message);
-          $('resend').disabled = false;
-        }
-      });
-
-      $('back').addEventListener('click', () => {
-        clearInterval(timer);
-        setMsg('');
-        showStep('phone');
-      });
-
       $('email-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const btn = e.submitter || $('email-form').querySelector('.primary');
@@ -331,8 +208,6 @@
 
       if (params.get('registered') === '1') {
         setMsg('Account created. Please sign in with your new credentials.', true);
-        const emailTab = document.querySelector('.tab[data-tab="email"]');
-        if (emailTab) emailTab.click();
       }
 
       const err = params.get('error');
@@ -343,10 +218,6 @@
       }
 
       // ---------- Logout confirmation toast ----------
-      // session.js stores a payload under 'ni_logout_toast' right before
-      // redirecting here. Read it, clear it, and show the toast from the
-      // right side. We ignore stale entries (> 60 s old) so reloading
-      // the login page later doesn't re-show an old message.
       try {
         const raw = sessionStorage.getItem('ni_logout_toast');
         if (raw) {
@@ -356,17 +227,12 @@
             const message = data.name
               ? `${data.name} signed out`
               : 'You have been signed out';
-            // Small delay so the page has fully painted before the
-            // toast slides in — feels polished rather than jarring.
             setTimeout(() => showToast(message), 220);
           }
         }
       } catch {
         // sessionStorage unavailable — skip toast silently
       }
-
-      // ---------- Initial state ----------
-      showStep('phone');
     })();
   </script>
 </body>
