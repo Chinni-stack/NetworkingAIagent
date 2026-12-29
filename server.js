@@ -9,8 +9,9 @@ const passport = require('passport');
 
 const env = require('./lib/env');
 const authRoutes = require('./routes/auth');
-const apiRoutes = require('./routes/api');            // connections API (existing)
-const messagesRoutes = require('./routes/messages');  // LinkedIn automation (existing)
+const apiRoutes = require('./routes/api');                // connections API (existing)
+const messagesRoutes = require('./routes/messages');      // LinkedIn automation (existing)
+const { router: voiceRoutes, attachVoiceWebSocket } = require('./routes/voice');
 const { pageAuth } = require('./lib/middleware');
 
 const app = express();
@@ -25,7 +26,7 @@ app.use(helmet({
       scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com'],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'ws:', 'wss:'],
       fontSrc: ["'self'", 'data:'],
       formAction: ["'self'"],
       baseUri: ["'self'"],
@@ -78,6 +79,9 @@ app.use('/api', apiRoutes);
 // ---------- LinkedIn automation / messages API (existing) ----------
 app.use('/api/messages', messagesRoutes);
 
+// ---------- Voice Agent API ----------
+app.use('/api/voice', voiceRoutes);
+
 // ---------- Public pages ----------
 app.get('/login',   (req, res) => res.sendFile(path.join(publicDir, 'login.html')));
 app.get('/signup',  (req, res) => res.sendFile(path.join(publicDir, 'signup.html')));
@@ -106,5 +110,7 @@ app.use((err, req, res, next) => {
   res.status(status).send(message);
 });
 
+// ---------- Start server + attach WebSocket upgrade handler ----------
 const PORT = Number(process.env.PORT || 3000);
-app.listen(PORT, () => console.log(`Listening on ${PORT}`));
+const server = app.listen(PORT, () => console.log(`Listening on ${PORT}`));
+attachVoiceWebSocket(server);
